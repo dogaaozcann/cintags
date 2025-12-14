@@ -6,6 +6,8 @@ using Cintags.API.Services.Interfaces;
 
 namespace Cintags.API.Controllers
 {
+    [ApiController]
+    [Route("api/[controller]")]
     public class AuthController : ControllerBase
     {
         private readonly IAuthService _authService;

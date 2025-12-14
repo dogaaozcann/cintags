@@ -1,6 +1,36 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import api from './api';
-import { User, AuthResponse, RegisterDto, LoginDto } from './types';
+
+interface User {
+  userId: string;
+  firstName: string;
+  lastName: string;
+  username: string;
+  email: string;
+  profileColor: string;
+  createdAt: string;
+  reviewCount: number;
+  watchedCount: number;
+}
+
+interface AuthResponse {
+  token: string;
+  expiresAt: string;
+  user: User;
+}
+
+interface RegisterDto {
+  firstName: string;
+  lastName: string;
+  username: string;
+  email: string;
+  password: string;
+}
+
+interface LoginDto {
+  usernameOrEmail: string;
+  password: string;
+}
 
 interface AuthContextType {
   user: User | null;
@@ -19,49 +49,64 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-  const storedUser = localStorage.getItem('user');
-  const storedToken = localStorage.getItem('token');
-
-  if (storedUser && storedToken) {
+    // Check for stored user on mount
     try {
-      setUser(JSON.parse(storedUser));
-    } catch {
+      const storedUser = localStorage.getItem('user');
+      const storedToken = localStorage.getItem('token');
+      
+      if (storedUser && storedToken) {
+        const parsedUser = JSON.parse(storedUser);
+        setUser(parsedUser);
+        console.log('User restored from localStorage:', parsedUser);
+      }
+    } catch (error) {
+      console.error('Error restoring user:', error);
       localStorage.removeItem('user');
       localStorage.removeItem('token');
-      setUser(null);
     }
-  }
-
-  setLoading(false);
-}, []);
+    setLoading(false);
+  }, []);
 
   const login = async (credentials: LoginDto) => {
     try {
+      console.log('Attempting login with:', credentials.usernameOrEmail);
       const response = await api.post<AuthResponse>('/auth/login', credentials);
+      console.log('Login response:', response.data);
+      
       const { token, user } = response.data;
       
       localStorage.setItem('token', token);
       localStorage.setItem('user', JSON.stringify(user));
       setUser(user);
+      
+      console.log('Login successful:', user);
     } catch (error: any) {
+      console.error('Login error:', error.response?.data || error);
       throw new Error(error.response?.data?.message || 'Login failed');
     }
   };
 
   const register = async (data: RegisterDto) => {
     try {
+      console.log('Attempting registration:', data.username);
       const response = await api.post<AuthResponse>('/auth/register', data);
+      console.log('Registration response:', response.data);
+      
       const { token, user } = response.data;
       
       localStorage.setItem('token', token);
       localStorage.setItem('user', JSON.stringify(user));
       setUser(user);
+      
+      console.log('Registration successful:', user);
     } catch (error: any) {
+      console.error('Registration error:', error.response?.data || error);
       throw new Error(error.response?.data?.message || 'Registration failed');
     }
   };
 
   const logout = () => {
+    console.log('Logging out');
     localStorage.removeItem('token');
     localStorage.removeItem('user');
     setUser(null);
@@ -70,6 +115,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const updateUser = (updatedUser: User) => {
     setUser(updatedUser);
     localStorage.setItem('user', JSON.stringify(updatedUser));
+    console.log('User updated:', updatedUser);
   };
 
   return (

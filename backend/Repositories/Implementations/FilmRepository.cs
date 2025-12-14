@@ -54,23 +54,57 @@ namespace Cintags.API.Repositories.Implementations
                 .ToListAsync();
         }
 
+        // ✅ FIXED: Search by REVIEW tags (community tags) instead of FilmTag
         public async Task<List<Film>> GetByTagsAsync(List<string> tags, int pageNumber = 1, int pageSize = 20)
         {
-            var query = _context.Films
-                .Include(f => f.FilmTag)
-                .ThenInclude(ft => ft.Tag)
-                .AsQueryable();
+            // Normalize tag names to lowercase for comparison
+            var normalizedTags = tags.Select(t => t.ToLower()).ToList();
+            
+            // Get all film IDs that have at least one review with any of the tags
+            var candidateFilmIds = await _context.Reviews
+                .Where(r => _context.ReviewTags
+                    .Any(rt => rt.ReviewId == r.ReviewId && 
+                               _context.Tags.Any(t => rt.TagId == t.TagId && 
+                                                      normalizedTags.Contains(t.TagName.ToLower()))))
+                .Select(r => r.FilmId)
+                .Distinct()
+                .ToListAsync();
 
-            foreach (var tagName in tags)
+            // Now filter to only films that have ALL specified tags (AND logic)
+            var filmIdsWithAllTags = new List<Guid>();
+            
+            foreach (var filmId in candidateFilmIds)
             {
-                query = query.Where(f => f.FilmTag.Any(ft => ft.Tag!.TagName.ToLower() == tagName.ToLower()));
+                // Get all unique tag names for this film from its reviews
+                var filmReviewTags = await _context.ReviewTags
+                    .Where(rt => _context.Reviews.Any(r => r.ReviewId == rt.ReviewId && r.FilmId == filmId))
+                    .Join(_context.Tags,
+                        rt => rt.TagId,
+                        t => t.TagId,
+                        (rt, t) => t.TagName.ToLower())
+                    .Distinct()
+                    .ToListAsync();
+
+                // Check if this film has ALL required tags
+                bool hasAllTags = normalizedTags.All(tag => filmReviewTags.Contains(tag));
+                
+                if (hasAllTags)
+                {
+                    filmIdsWithAllTags.Add(filmId);
+                }
             }
 
-            return await query
+            // Return the films that match all tags
+            var films = await _context.Films
+                .Include(f => f.FilmTag)
+                .ThenInclude(ft => ft.Tag)
+                .Where(f => filmIdsWithAllTags.Contains(f.FilmId))
                 .OrderByDescending(f => f.AverageRating)
                 .Skip((pageNumber - 1) * pageSize)
                 .Take(pageSize)
                 .ToListAsync();
+
+            return films;
         }
 
         public async Task<List<Film>> GetPopularAsync(int count = 10)

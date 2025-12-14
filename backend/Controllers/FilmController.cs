@@ -2,6 +2,8 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Cintags.API.DTOs.Film;
 using Cintags.API.Services.Interfaces;
+using Cintags.API.Repositories.Interfaces;
+using System.Linq;
 
 namespace Cintags.API.Controllers
 {
@@ -10,10 +12,12 @@ namespace Cintags.API.Controllers
     public class FilmController : ControllerBase
     {
         private readonly IFilmService _filmService;
+        private readonly ITagRepository _tagRepository;
 
-        public FilmController(IFilmService filmService)
+        public FilmController(IFilmService filmService, ITagRepository tagRepository)
         {
             _filmService = filmService;
+            _tagRepository = tagRepository;
         }
 
         /// <summary>
@@ -84,11 +88,26 @@ namespace Cintags.API.Controllers
         {
             try
             {
+                // Log for debugging
+                Console.WriteLine($"Received tags: {string.Join(", ", tags ?? new List<string>())}");
+                
+                // Handle null or empty tags
+                if (tags == null || tags.Count == 0)
+                {
+                    return Ok(new List<FilmDto>());
+                }
+                
                 var films = await _filmService.GetFilmsByTagsAsync(tags, pageNumber, pageSize);
+                
+                Console.WriteLine($"Found {films.Count} films matching tags");
+                
                 return Ok(films);
             }
             catch (Exception ex)
             {
+                Console.WriteLine($"Error in GetFilmsByTags: {ex.Message}");
+                Console.WriteLine($"Stack trace: {ex.StackTrace}");
+                
                 return StatusCode(500, new { message = "An error occurred", error = ex.Message });
             }
         }
@@ -139,23 +158,71 @@ namespace Cintags.API.Controllers
         /// Fetch film from OMDb and save
         /// </summary>
         [HttpPost("fetch-omdb")]
-        [Authorize]
         [ProducesResponseType(typeof(FilmDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
-        public async Task<IActionResult> FetchFromOmdb([FromBody] string title)
+        public async Task<IActionResult> FetchFromOmdb([FromBody] FetchOmdbRequestDto request)
         {
             try
             {
-                var film = await _filmService.FetchAndSaveFromOmdbAsync(title);
+                if (string.IsNullOrWhiteSpace(request?.Title))
+                {
+                    return BadRequest(new { message = "Title is required" });
+                }
+
+                // First check if film already exists in database
+                var existingFilms = await _filmService.SearchFilmsByTitleAsync(request.Title, 1, 10);
+                var exactMatch = existingFilms?.FirstOrDefault(f => 
+                    f.Title.Equals(request.Title, StringComparison.OrdinalIgnoreCase));
+                
+                if (exactMatch != null)
+                {
+                    return Ok(exactMatch);
+                }
+
+                var film = await _filmService.FetchAndSaveFromOmdbAsync(request.Title);
                 return Ok(film);
             }
             catch (InvalidOperationException ex)
             {
                 return NotFound(new { message = ex.Message });
             }
+            catch (Microsoft.EntityFrameworkCore.DbUpdateException dbEx)
+            {
+                // If it's a duplicate key error, try to find and return the existing film
+                if (dbEx.InnerException?.Message?.Contains("duplicate") == true || 
+                    dbEx.InnerException?.Message?.Contains("UNIQUE") == true)
+                {
+                    var existingFilms = await _filmService.SearchFilmsByTitleAsync(request.Title, 1, 10);
+                    var exactMatch = existingFilms?.FirstOrDefault(f => 
+                        f.Title.Equals(request.Title, StringComparison.OrdinalIgnoreCase));
+                    
+                    if (exactMatch != null)
+                    {
+                        return Ok(exactMatch);
+                    }
+                }
+                
+                return StatusCode(500, new { 
+                    message = "Database error while saving film", 
+                    error = dbEx.Message, 
+                    details = dbEx.InnerException?.Message 
+                });
+            }
             catch (Exception ex)
             {
-                return StatusCode(500, new { message = "An error occurred", error = ex.Message });
+                // Log the full error for debugging
+                Console.WriteLine($"Error in FetchFromOmdb: {ex.Message}");
+                Console.WriteLine($"Stack trace: {ex.StackTrace}");
+                if (ex.InnerException != null)
+                {
+                    Console.WriteLine($"Inner exception: {ex.InnerException.Message}");
+                }
+                
+                return StatusCode(500, new { 
+                    message = "An error occurred while fetching from OMDb", 
+                    error = ex.Message, 
+                    details = ex.InnerException?.Message 
+                });
             }
         }
 
@@ -244,5 +311,38 @@ namespace Cintags.API.Controllers
                 return StatusCode(500, new { message = "An error occurred", error = ex.Message });
             }
         }
+
+        /// <summary>
+        /// Get community tag statistics for a film (from reviews)
+        /// </summary>
+        [HttpGet("{filmId}/community-tags")]
+        [ProducesResponseType(typeof(List<FilmTagStatDto>), StatusCodes.Status200OK)]
+        public async Task<IActionResult> GetFilmCommunityTags(Guid filmId)
+        {
+            try
+            {
+                var tagStats = await _tagRepository.GetFilmTagStatisticsAsync(filmId);
+                var result = tagStats
+                    .OrderByDescending(kvp => kvp.Value)
+                    .Select(kvp => new FilmTagStatDto
+                    {
+                        TagName = kvp.Key,
+                        UsageCount = kvp.Value
+                    })
+                    .ToList();
+                
+                return Ok(result);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { message = "An error occurred", error = ex.Message });
+            }
+        }
+    }
+
+    // Helper DTO for fetch-omdb endpoint
+    public class FetchOmdbRequestDto
+    {
+        public string Title { get; set; } = string.Empty;
     }
 }

@@ -138,6 +138,28 @@ namespace backend.Migrations
                     b.ToTable("ReviewLikes");
                 });
 
+            modelBuilder.Entity("Cintags.API.Models.ReviewTag", b =>
+                {
+                    b.Property<Guid>("ReviewTagId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ReviewId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TagId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("ReviewTagId");
+
+                    b.HasIndex("TagId");
+
+                    b.HasIndex("ReviewId", "TagId")
+                        .IsUnique();
+
+                    b.ToTable("ReviewTags");
+                });
+
             modelBuilder.Entity("Cintags.API.Models.Tag", b =>
                 {
                     b.Property<Guid>("TagId")
@@ -262,6 +284,25 @@ namespace backend.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Cintags.API.Models.ReviewTag", b =>
+                {
+                    b.HasOne("Cintags.API.Models.Review", "Review")
+                        .WithMany()
+                        .HasForeignKey("ReviewId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Cintags.API.Models.Tag", "Tag")
+                        .WithMany()
+                        .HasForeignKey("TagId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Review");
+
+                    b.Navigation("Tag");
                 });
 
             modelBuilder.Entity("Cintags.Api.Models.FilmTag", b =>

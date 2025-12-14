@@ -2,7 +2,7 @@ import { Navbar } from "@/components/layout/navbar";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { MovieCard } from "@/components/ui/movie-card";
-import { Calendar, Star, Palette } from "lucide-react";
+import { Calendar, Star, Palette, Tag } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { useLocation } from "wouter";
 import { useEffect, useState } from "react";
@@ -30,6 +30,7 @@ export default function Profile() {
   
   const [watchedFilms, setWatchedFilms] = useState<Film[]>([]);
   const [userReviews, setUserReviews] = useState<Review[]>([]);
+  const [likedReviews, setLikedReviews] = useState<Review[]>([]);
   const [loading, setLoading] = useState(true);
   const [colorDialogOpen, setColorDialogOpen] = useState(false);
   const [selectedColor, setSelectedColor] = useState(user?.profileColor || '#6366f1');
@@ -54,6 +55,10 @@ export default function Profile() {
       // Load user's reviews
       const reviewsResponse = await api.get<Review[]>(`/review/user/${user.userId}`);
       setUserReviews(reviewsResponse.data);
+
+      // ✅ FIXED: Correct endpoint with userId parameter
+      const likedResponse = await api.get<Review[]>(`/review/user/${user.userId}/liked`);
+      setLikedReviews(likedResponse.data);
 
       // Load watched films (films the user has reviewed)
       const filmIds = Array.from(new Set(reviewsResponse.data.map(r => r.filmId)));
@@ -186,6 +191,12 @@ export default function Profile() {
             >
               My Reviews
             </TabsTrigger>
+            <TabsTrigger 
+              value="liked" 
+              className="rounded-none border-b-2 border-transparent data-[state=active]:border-accent data-[state=active]:text-accent-foreground px-4 py-3 text-lg bg-transparent shadow-none"
+            >
+              Liked Reviews
+            </TabsTrigger>
           </TabsList>
           
           <TabsContent value="watched" className="mt-0">
@@ -228,9 +239,10 @@ export default function Profile() {
                   <div className="flex-1 space-y-2">
                     {review.tags && review.tags.length > 0 && (
                       <div className="flex flex-wrap gap-2 mb-2">
-                        {review.tags.map(tag => (
-                          <span key={tag} className="text-xs font-medium text-muted-foreground bg-muted px-2 py-1 rounded-md">
-                            #{tag}
+                        {review.tags.map((tag, idx) => (
+                          <span key={idx} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-primary/10 text-primary text-xs">
+                            <Tag className="h-3 w-3" />
+                            {tag}
                           </span>
                         ))}
                       </div>
@@ -254,6 +266,44 @@ export default function Profile() {
             ) : (
               <div className="text-center py-12 text-muted-foreground">
                 No reviews yet. Start reviewing films!
+              </div>
+            )}
+          </TabsContent>
+
+          <TabsContent value="liked" className="mt-0 max-w-3xl mx-auto space-y-6">
+            {likedReviews.length > 0 ? (
+              likedReviews.map((review) => (
+                <div key={review.reviewId} className="bg-white rounded-xl p-6 shadow-sm border border-border/50 flex gap-6">
+                  <div className="flex-1 space-y-2">
+                    <div className="flex justify-between items-start mb-2">
+                      <h3 className="font-heading font-semibold text-lg">
+                        {review.filmTitle}
+                      </h3>
+                      <div className="flex items-center gap-1 bg-yellow-50 px-2 py-1 rounded-md text-yellow-600 font-bold text-sm">
+                        <Star className="h-3 w-3 fill-current" />
+                        {review.rating}
+                      </div>
+                    </div>
+                    <p className="text-muted-foreground text-sm">
+                      By {review.username} · {new Date(review.createdAt).toLocaleDateString()}
+                    </p>
+                    {review.tags && review.tags.length > 0 && (
+                      <div className="flex flex-wrap gap-2 mb-2">
+                        {review.tags.map((tag, idx) => (
+                          <span key={idx} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-primary/10 text-primary text-xs">
+                            <Tag className="h-3 w-3" />
+                            {tag}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    <p className="text-foreground leading-relaxed mt-2">"{review.reviewText}"</p>
+                  </div>
+                </div>
+              ))
+            ) : (
+              <div className="text-center py-12 text-muted-foreground">
+                No liked reviews yet. Like reviews to see them here!
               </div>
             )}
           </TabsContent>

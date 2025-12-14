@@ -11,17 +11,20 @@ namespace Cintags.API.Services.Implementations
         private readonly IFilmRepository _filmRepository;
         private readonly IUserRepository _userRepository;
         private readonly IReviewLikeRepository _reviewLikeRepository;
-
+        private readonly ITagRepository _tagRepository;
+        
         public ReviewService(
             IReviewRepository reviewRepository,
             IFilmRepository filmRepository,
             IUserRepository userRepository,
-            IReviewLikeRepository reviewLikeRepository)
+            IReviewLikeRepository reviewLikeRepository,
+            ITagRepository tagRepository)
         {
             _reviewRepository = reviewRepository;
             _filmRepository = filmRepository;
             _userRepository = userRepository;
             _reviewLikeRepository = reviewLikeRepository;
+            _tagRepository = tagRepository;
         }
 
         public async Task<ReviewDto?> GetReviewByIdAsync(Guid reviewId, Guid? currentUserId = null)
@@ -77,6 +80,25 @@ namespace Cintags.API.Services.Implementations
 
             var createdReview = await _reviewRepository.CreateAsync(review);
 
+            // Add tags to review
+            if (createReviewDto.Tags != null && createReviewDto.Tags.Count > 0)
+            {
+                foreach (var tagName in createReviewDto.Tags)
+                {
+                    var tag = await _tagRepository.GetByNameAsync(tagName);
+                    if (tag == null)
+                    {
+                        tag = await _tagRepository.CreateAsync(new Tag
+                        {
+                            TagId = Guid.NewGuid(),
+                            TagName = tagName,
+                            CreatedAt = DateTime.UtcNow
+                        });
+                    }
+                    await _reviewRepository.AddTagToReviewAsync(createdReview.ReviewId, tag.TagId);
+                }
+            }
+
             // Business Rule: Update film's average rating
             await UpdateFilmAverageRatingAsync(createReviewDto.FilmId);
 
@@ -102,6 +124,45 @@ namespace Cintags.API.Services.Implementations
             review.UpdatedAt = DateTime.UtcNow;
 
             var updatedReview = await _reviewRepository.UpdateAsync(review);
+
+            // Update tags if provided
+            if (updateReviewDto.Tags != null)
+            {
+                // Get current tags
+                var currentTags = await _reviewRepository.GetReviewTagsAsync(reviewId);
+                
+                // Remove tags that are not in the update
+                foreach (var tagName in currentTags)
+                {
+                    if (!updateReviewDto.Tags.Contains(tagName))
+                    {
+                        var tag = await _tagRepository.GetByNameAsync(tagName);
+                        if (tag != null)
+                        {
+                            await _reviewRepository.RemoveTagFromReviewAsync(reviewId, tag.TagId);
+                        }
+                    }
+                }
+
+                // Add new tags
+                foreach (var tagName in updateReviewDto.Tags)
+                {
+                    if (!currentTags.Contains(tagName))
+                    {
+                        var tag = await _tagRepository.GetByNameAsync(tagName);
+                        if (tag == null)
+                        {
+                            tag = await _tagRepository.CreateAsync(new Tag
+                            {
+                                TagId = Guid.NewGuid(),
+                                TagName = tagName,
+                                CreatedAt = DateTime.UtcNow
+                            });
+                        }
+                        await _reviewRepository.AddTagToReviewAsync(reviewId, tag.TagId);
+                    }
+                }
+            }
 
             // Business Rule: Update film's average rating
             await UpdateFilmAverageRatingAsync(review.FilmId);
@@ -161,6 +222,20 @@ namespace Cintags.API.Services.Implementations
             return await _reviewLikeRepository.DeleteByReviewAndUserAsync(reviewId, userId);
         }
 
+        // ✅ ADDED: Missing method from interface
+        public async Task<List<ReviewDto>> GetTopReviewsByLikesAsync(int count, Guid? currentUserId)
+        {
+            var reviews = await _reviewRepository.GetTopReviewsByLikesAsync(count);
+            return await MapToReviewDtosAsync(reviews, currentUserId);
+        }
+
+        // ✅ ADDED: Missing method from interface
+        public async Task<List<ReviewDto>> GetLikedReviewsByUserAsync(Guid userId, Guid? currentUserId)
+        {
+            var reviews = await _reviewRepository.GetLikedReviewsByUserAsync(userId);
+            return await MapToReviewDtosAsync(reviews, currentUserId);
+        }
+
         private async Task UpdateFilmAverageRatingAsync(Guid filmId)
         {
             var averageRating = await _filmRepository.GetAverageRatingAsync(filmId);
@@ -178,6 +253,7 @@ namespace Cintags.API.Services.Implementations
             var film = await _filmRepository.GetByIdAsync(review.FilmId);
             var likeCount = await _reviewRepository.GetLikeCountAsync(review.ReviewId);
             var isLiked = currentUserId.HasValue && await _reviewRepository.IsLikedByUserAsync(review.ReviewId, currentUserId.Value);
+            var tags = await _reviewRepository.GetReviewTagsAsync(review.ReviewId);
 
             return new ReviewDto
             {
@@ -190,21 +266,20 @@ namespace Cintags.API.Services.Implementations
                 ReviewText = review.ReviewText ?? string.Empty,
                 CreatedAt = review.CreatedAt,
                 UpdatedAt = review.UpdatedAt,
-                Tags = new List<string>(), // Can be extended
+                Tags = tags,
                 LikeCount = likeCount,
                 IsLikedByCurrentUser = isLiked
             };
         }
 
-        private async Task
-        <List<ReviewDto>> MapToReviewDtosAsync(List<Review> reviews, Guid? currentUserId)
+        private async Task<List<ReviewDto>> MapToReviewDtosAsync(List<Review> reviews, Guid? currentUserId)
         {
-        var reviewDtos = new List<ReviewDto>();
-        foreach (var review in reviews)
-        {
-            reviewDtos.Add(await MapToReviewDtoAsync(review, currentUserId));
+            var reviewDtos = new List<ReviewDto>();
+            foreach (var review in reviews)
+            {
+                reviewDtos.Add(await MapToReviewDtoAsync(review, currentUserId));
+            }
+            return reviewDtos;
         }
-        return reviewDtos;
-}
-}
+    }
 }

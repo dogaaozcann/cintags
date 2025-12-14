@@ -2985,7 +2985,7 @@
     ]
   },
   "packageFolders": {
-    "C:\\Users\\DOĞA\\.nuget\\packages\\": {},
+    "C:\\Users\\ddoga\\.nuget\\packages\\": {},
     "C:\\Program Files (x86)\\Microsoft Visual Studio\\Shared\\NuGetPackages": {}
   },
   "project": {
@@ -2994,14 +2994,14 @@
       "projectUniqueName": "C:\\vsprojects\\cintags\\backend\\backend.csproj",
       "projectName": "backend",
       "projectPath": "C:\\vsprojects\\cintags\\backend\\backend.csproj",
-      "packagesPath": "C:\\Users\\DOĞA\\.nuget\\packages\\",
+      "packagesPath": "C:\\Users\\ddoga\\.nuget\\packages\\",
       "outputPath": "C:\\vsprojects\\cintags\\backend\\obj\\",
       "projectStyle": "PackageReference",
       "fallbackFolders": [
         "C:\\Program Files (x86)\\Microsoft Visual Studio\\Shared\\NuGetPackages"
       ],
       "configFilePaths": [
-        "C:\\Users\\DOĞA\\AppData\\Roaming\\NuGet\\NuGet.Config",
+        "C:\\Users\\ddoga\\AppData\\Roaming\\NuGet\\NuGet.Config",
         "C:\\Program Files (x86)\\NuGet\\Config\\Microsoft.VisualStudio.FallbackLocation.config",
         "C:\\Program Files (x86)\\NuGet\\Config\\Microsoft.VisualStudio.Offline.config"
       ],

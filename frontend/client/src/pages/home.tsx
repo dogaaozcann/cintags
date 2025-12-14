@@ -87,13 +87,14 @@ export default function Home() {
       setPopularTags([]);
     }
 
-    // Load recent reviews
+
+// Load recent reviews
     try {
-      const reviewsResponse = await api.get('/review?pageNumber=1&pageSize=4');
+      const reviewsResponse = await api.get('/review/top?count=4');
       console.log('Reviews response:', reviewsResponse.data);
       
       if (Array.isArray(reviewsResponse.data)) {
-        setPopularReviews(reviewsResponse.data.slice(0, 2));
+        setPopularReviews(reviewsResponse.data);
       } else {
         setPopularReviews([]);
       }
@@ -101,7 +102,6 @@ export default function Home() {
       console.error('Error loading reviews:', err);
       setPopularReviews([]);
     }
-    
     setLoading(false);
   };
 
@@ -203,6 +203,16 @@ export default function Home() {
                           {review.rating || 0}/100
                         </div>
                       </div>
+                      {review.tags && review.tags.length > 0 && (
+                        <div className="flex flex-wrap gap-2">
+                          {review.tags.map((tag, idx) => (
+                            <span key={idx} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-primary/10 text-primary text-xs">
+                              <Tag className="h-3 w-3" />
+                              {tag}
+                            </span>
+                          ))}
+                        </div>
+                      )}
                       <p className="text-muted-foreground text-sm line-clamp-2">"{review.reviewText || 'No review text'}"</p>
                       <div className="flex items-center gap-2 mt-2 pt-2 border-t border-dashed">
                         <div className="h-6 w-6 rounded-full bg-primary flex items-center justify-center text-[10px] text-primary-foreground font-bold">
@@ -210,6 +220,9 @@ export default function Home() {
                         </div>
                         <span className="text-xs font-medium text-muted-foreground">
                           Review by <span className="text-foreground">{review.username || 'Unknown'}</span>
+                        </span>
+                        <span className="ml-auto text-xs text-muted-foreground">
+                          ❤️ {review.likeCount || 0}
                         </span>
                       </div>
                     </div>

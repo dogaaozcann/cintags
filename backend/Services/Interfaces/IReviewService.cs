@@ -16,5 +16,7 @@ namespace Cintags.API.Services.Interfaces
         Task<bool> DeleteReviewAsync(Guid reviewId, Guid userId);
         Task<bool> LikeReviewAsync(Guid reviewId, Guid userId);
         Task<bool> UnlikeReviewAsync(Guid reviewId, Guid userId);
+        Task<List<ReviewDto>> GetTopReviewsByLikesAsync(int count, Guid? currentUserId);
+        Task<List<ReviewDto>> GetLikedReviewsByUserAsync(Guid userId, Guid? currentUserId);
     }
 }

@@ -3,7 +3,7 @@ import { Link, useRoute, useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Clock, Calendar, Star, Plus } from "lucide-react";
+import { Clock, Calendar, Star, Plus, Heart, Tag } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { useEffect, useState } from "react";
 import api from "@/lib/api";
@@ -40,6 +40,23 @@ export default function MovieDetail() {
       console.error('Error loading movie:', error);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleLike = async (reviewId: string) => {
+    if (!isAuthenticated) {
+      setLocation('/auth?mode=login');
+      return;
+    }
+    
+    try {
+      await api.post(`/review/${reviewId}/like`);
+      // Reload reviews to update like count and status
+      if (params?.id) {
+        loadMovieData(params.id);
+      }
+    } catch (error) {
+      console.error('Error liking review:', error);
     }
   };
 
@@ -165,15 +182,6 @@ export default function MovieDetail() {
               {reviews.length > 0 ? (
                 reviews.map(review => (
                   <div key={review.reviewId} className="bg-white rounded-2xl p-6 shadow-sm border border-border/50">
-                    {review.tags && review.tags.length > 0 && (
-                      <div className="flex flex-wrap gap-2 mb-3">
-                        {review.tags.map(tag => (
-                          <span key={tag} className="text-xs font-medium text-muted-foreground bg-muted px-2 py-1 rounded-md">
-                            #{tag}
-                          </span>
-                        ))}
-                      </div>
-                    )}
                     <div className="flex items-center justify-between mb-4">
                       <div className="flex items-center gap-3">
                         <Avatar className="h-10 w-10">
@@ -193,9 +201,30 @@ export default function MovieDetail() {
                         {review.rating}
                       </div>
                     </div>
-                    <p className="text-foreground/90 leading-relaxed">
+                    {review.tags && review.tags.length > 0 && (
+                      <div className="flex flex-wrap gap-2 mb-3">
+                        {review.tags.map((tag, idx) => (
+                          <span key={idx} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-primary/10 text-primary text-xs">
+                            <Tag className="h-3 w-3" />
+                            {tag}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    <p className="text-foreground/90 leading-relaxed mb-4">
                       {review.reviewText}
                     </p>
+                    <div className="flex items-center gap-2 pt-3 border-t border-dashed">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => handleLike(review.reviewId)}
+                        className={`rounded-full h-8 px-3 ${review.isLikedByCurrentUser ? 'text-red-500' : 'text-muted-foreground'}`}
+                      >
+                        <Heart className={`h-4 w-4 mr-1 ${review.isLikedByCurrentUser ? 'fill-current' : ''}`} />
+                        {review.likeCount || 0}
+                      </Button>
+                    </div>
                   </div>
                 ))
               ) : (
@@ -211,13 +240,27 @@ export default function MovieDetail() {
              <h3 className="text-xl font-heading font-bold">Community Tags</h3>
              <div className="bg-white rounded-2xl p-6 shadow-sm border border-border/50">
                <div className="flex flex-wrap gap-2">
-                 {film.tags.map((tag, i) => (
-                   <Link key={i} href={`/search?tag=${encodeURIComponent(tag)}`}>
-                     <div className="px-3 py-1 bg-muted rounded-full text-xs text-muted-foreground border border-transparent hover:border-primary/30 cursor-pointer">
-                       {tag}
-                     </div>
-                   </Link>
-                 ))}
+                 {(() => {
+                   // Count tag usage from reviews
+                   const tagCounts = reviews.reduce((acc, review) => {
+                     review.tags.forEach(tag => {
+                       acc[tag] = (acc[tag] || 0) + 1;
+                     });
+                     return acc;
+                   }, {} as Record<string, number>);
+                   
+                   // Sort tags by usage count (descending)
+                   return Object.entries(tagCounts)
+                     .sort(([, a], [, b]) => b - a)
+                     .map(([tag, count]) => (
+                       <Link key={tag} href={`/search?tag=${encodeURIComponent(tag)}`}>
+                         <div className="px-3 py-1.5 bg-primary/10 text-primary rounded-full text-xs font-medium border border-transparent hover:border-primary/30 cursor-pointer flex items-center gap-1.5">
+                           <Tag className="h-3 w-3" />
+                           {tag} ({count})
+                         </div>
+                       </Link>
+                     ));
+                 })()}
                </div>
              </div>
           </div>

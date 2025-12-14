@@ -16,6 +16,7 @@ namespace Cintags.API.Data
         public DbSet<Tag> Tags { get; set; }
         public DbSet<FilmTag> FilmTags { get; set; }
         public DbSet<ReviewLike> ReviewLikes { get; set; }
+        public DbSet<ReviewTag> ReviewTags { get; set; } // NEW
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -115,6 +116,24 @@ namespace Cintags.API.Data
                       .OnDelete(DeleteBehavior.Cascade);
 
                 entity.HasIndex(rl => new { rl.ReviewId, rl.UserId }).IsUnique();
+            });
+
+            // ReviewTag Configuration (NEW - Many-to-Many)
+            modelBuilder.Entity<ReviewTag>(entity =>
+            {
+                entity.HasKey(rt => rt.ReviewTagId);
+                
+                entity.HasOne(rt => rt.Review)
+                      .WithMany()
+                      .HasForeignKey(rt => rt.ReviewId)
+                      .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasOne(rt => rt.Tag)
+                      .WithMany()
+                      .HasForeignKey(rt => rt.TagId)
+                      .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasIndex(rt => new { rt.ReviewId, rt.TagId }).IsUnique();
             });
         }
     }

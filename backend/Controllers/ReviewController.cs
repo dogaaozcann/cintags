@@ -242,6 +242,44 @@ namespace Cintags.API.Controllers
             }
         }
 
+        /// <summary>
+        /// Get top reviews by like count
+        /// </summary>
+        [HttpGet("top")]
+        [ProducesResponseType(typeof(List<ReviewDto>), StatusCodes.Status200OK)]
+        public async Task<IActionResult> GetTopReviews([FromQuery] int count = 4)
+        {
+            try
+            {
+                var currentUserId = GetCurrentUserId();
+                var reviews = await _reviewService.GetTopReviewsByLikesAsync(count, currentUserId);
+                return Ok(reviews);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { message = "An error occurred", error = ex.Message });
+            }
+        }
+
+        /// <summary>
+        /// Get reviews liked by a specific user
+        /// </summary>
+        [HttpGet("user/{userId}/liked")]
+        [ProducesResponseType(typeof(List<ReviewDto>), StatusCodes.Status200OK)]
+        public async Task<IActionResult> GetLikedReviewsByUser(Guid userId)
+        {
+            try
+            {
+                var currentUserId = GetCurrentUserId();
+                var reviews = await _reviewService.GetLikedReviewsByUserAsync(userId, currentUserId);
+                return Ok(reviews);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { message = "An error occurred", error = ex.Message });
+            }
+        }
+
         private Guid? GetCurrentUserId()
         {
             var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;

@@ -8,6 +8,7 @@ import { Search as SearchIcon, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useSearch } from "wouter";
 import api from "@/lib/api";
+import { useToast } from "@/hooks/use-toast";
 
 interface Film {
   filmId: string;
@@ -37,13 +38,14 @@ export default function Search() {
   const searchParams = new URLSearchParams(search);
   const initialQuery = searchParams.get("q") || "";
   const initialTag = searchParams.get("tag");
+  const { toast } = useToast();
 
   const [query, setQuery] = useState(initialQuery);
   const [selectedTags, setSelectedTags] = useState<string[]>(initialTag ? [initialTag] : []);
   const [tagInput, setTagInput] = useState("");
   const [genre, setGenre] = useState("all");
   const [results, setResults] = useState<Film[]>([]);
-  const [allTags, setAllTags] = useState<Tag[]>([]); // FIXED: Initialize as empty array
+  const [allTags, setAllTags] = useState<Tag[]>([]);
   const [loading, setLoading] = useState(false);
   const [searching, setSearching] = useState(false);
 
@@ -59,7 +61,6 @@ export default function Search() {
       const response = await api.get<Tag[]>('/tag/popular?count=30');
       console.log('Tags loaded:', response.data);
       
-      // FIXED: Ensure we always set an array
       if (Array.isArray(response.data)) {
         setAllTags(response.data);
       } else {
@@ -67,7 +68,42 @@ export default function Search() {
       }
     } catch (error) {
       console.error('Error loading tags:', error);
-      setAllTags([]); // FIXED: Set empty array on error
+      setAllTags([]);
+    }
+  };
+
+  const fetchFromOmdb = async (title: string): Promise<Film | null> => {
+    try {
+      console.log('Fetching from OMDb:', title);
+      const response = await api.post<Film>('/film/fetch-omdb', {
+        title: title
+      });
+      
+      toast({
+        title: "Movie Added!",
+        description: `"${response.data.title}" has been added from OMDb.`,
+        className: "bg-green-50 border-green-200"
+      });
+      
+      return response.data;
+    } catch (error: any) {
+      console.error('Error fetching from OMDb:', error);
+      console.error('Response data:', error.response?.data);
+      
+      // Don't show error toast for 404 (movie not found in OMDb)
+      if (error.response?.status !== 404) {
+        const errorMessage = error.response?.data?.message || 
+                            error.response?.data?.error || 
+                            'Could not fetch movie from OMDb';
+        
+        toast({
+          title: "Error",
+          description: errorMessage,
+          variant: "destructive"
+        });
+      }
+      
+      return null;
     }
   };
 
@@ -77,9 +113,17 @@ export default function Search() {
       
       // If there are tags, search by tags
       if (selectedTags.length > 0) {
+        console.log('Searching by tags:', selectedTags);
+        
+        // ✅ FIXED: Send tags as JSON array directly
         const response = await api.post<Film[]>('/film/search-by-tags', selectedTags, {
-          params: { pageNumber: 1, pageSize: 50 }
+          params: { pageNumber: 1, pageSize: 50 },
+          headers: {
+            'Content-Type': 'application/json'
+          }
         });
+        
+        console.log('Tag search response:', response.data);
         let films = Array.isArray(response.data) ? response.data : [];
 
         // Filter by title if query exists
@@ -100,6 +144,15 @@ export default function Search() {
           params: { title: query, pageNumber: 1, pageSize: 50 }
         });
         let films = Array.isArray(response.data) ? response.data : [];
+
+        // If no results found, automatically try fetching from OMDb
+        if (films.length === 0) {
+          console.log('No results in database, trying OMDb...');
+          const omdbFilm = await fetchFromOmdb(query);
+          if (omdbFilm) {
+            films = [omdbFilm];
+          }
+        }
 
         // Filter by genre if selected
         if (genre !== "all") {
@@ -124,6 +177,11 @@ export default function Search() {
       }
     } catch (error) {
       console.error('Error searching:', error);
+      toast({
+        title: "Search Error",
+        description: "Could not perform search. Please try again.",
+        variant: "destructive"
+      });
       setResults([]);
     } finally {
       setSearching(false);
@@ -273,7 +331,7 @@ export default function Search() {
                </div>
              ) : (
                <div className="text-center py-12 text-muted-foreground bg-white/50 rounded-2xl border border-dashed">
-                 {searching ? 'Searching...' : 'No movies found matching your criteria. Try different filters.'}
+                 {searching ? 'Searching...' : 'No movies found. Try a different search.'}
                </div>
              )}
           </div>

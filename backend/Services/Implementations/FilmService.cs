@@ -104,6 +104,7 @@ namespace Cintags.API.Services.Implementations
             return await MapToFilmDtoAsync(updatedFilm);
         }
 
+        
         public async Task<bool> DeleteFilmAsync(Guid filmId)
         {
             return await _filmRepository.DeleteAsync(filmId);
@@ -111,31 +112,65 @@ namespace Cintags.API.Services.Implementations
 
         public async Task<FilmDto?> FetchAndSaveFromOmdbAsync(string title)
         {
+            // First check if film already exists
             var existingFilm = await _filmRepository.GetByTitleAsync(title);
             if (existingFilm != null)
             {
                 return await MapToFilmDtoAsync(existingFilm);
             }
 
+            // Fetch from OMDb
             var omdbFilm = await _omdbService.SearchFilmAsync(title);
             if (omdbFilm == null)
             {
                 throw new InvalidOperationException("Film not found in OMDb");
             }
 
-            var createDto = new CreateFilmDto
+            // Parse year - OMDb returns year as string like "2010" or "2010-2015"
+            DateTime filmYear = DateTime.UtcNow;
+            if (!string.IsNullOrEmpty(omdbFilm.Year))
             {
-                Title = omdbFilm.Title,
-                Description = omdbFilm.Plot,
-                FilmYear = DateTime.TryParse(omdbFilm.Year, out var year) ? year : DateTime.Now,
-                Genre = omdbFilm.Genre,
-                FilmType = omdbFilm.Type,
-                Duration = ParseRuntime(omdbFilm.Runtime),
+                // Extract first year from formats like "2010" or "2010-2015"
+                var yearString = omdbFilm.Year.Split('-')[0].Trim();
+                if (int.TryParse(yearString, out int year) && year >= 1800 && year <= 2100)
+                {
+                    filmYear = new DateTime(year, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+                }
+            }
+
+            // Parse runtime
+            int duration = ParseRuntime(omdbFilm.Runtime);
+
+            // Create film entity with safe defaults for missing data
+            var film = new Film
+            {
+                FilmId = Guid.NewGuid(),
+                Title = omdbFilm.Title ?? "Unknown Title",
+                Description = omdbFilm.Plot ?? "No description available",
+                FilmYear = filmYear,
+                Genre = omdbFilm.Genre ?? "Unknown",
+                FilmType = omdbFilm.Type ?? "movie",
+                Duration = duration,
                 Episode = 0,
-                PosterUrl = omdbFilm.Poster
+                PosterUrl = (omdbFilm.Poster != null && omdbFilm.Poster != "N/A") 
+                    ? omdbFilm.Poster 
+                    : "https://via.placeholder.com/300x450?text=No+Poster",
+                AverageRating = 0,
+                CreatedAt = DateTime.UtcNow
             };
 
-            return await CreateFilmAsync(createDto);
+            try
+            {
+                var createdFilm = await _filmRepository.CreateAsync(film);
+                return await MapToFilmDtoAsync(createdFilm);
+            }
+            catch (Exception ex)
+            {
+                // Log and rethrow with more context
+                Console.WriteLine($"Error creating film: {ex.Message}");
+                Console.WriteLine($"Film data - Title: {film.Title}, Year: {film.FilmYear}, Genre: {film.Genre}");
+                throw new InvalidOperationException($"Failed to save film to database: {ex.Message}", ex);
+            }
         }
 
         public async Task AddTagToFilmAsync(Guid filmId, string tagName)
@@ -167,6 +202,13 @@ namespace Cintags.API.Services.Implementations
         {
             var tags = await _filmRepository.GetFilmTagsAsync(film.FilmId);
             var reviewCount = await _filmRepository.GetReviewCountAsync(film.FilmId);
+            
+            // NEW: Get community tags from reviews with usage count
+            var communityTags = await _tagRepository.GetFilmTagStatisticsAsync(film.FilmId);
+            var sortedTags = communityTags
+                .OrderByDescending(kvp => kvp.Value)
+                .Select(kvp => kvp.Key)
+                .ToList();
 
             return new FilmDto
             {
@@ -181,7 +223,7 @@ namespace Cintags.API.Services.Implementations
                 PosterUrl = film.PosterUrl,
                 AverageRating = film.AverageRating,
                 CreatedAt = film.CreatedAt,
-                Tags = tags,
+                Tags = sortedTags.Any() ? sortedTags : tags, // Use review tags if available, otherwise film tags
                 ReviewCount = reviewCount
             };
         }
@@ -199,6 +241,8 @@ namespace Cintags.API.Services.Implementations
         private int ParseRuntime(string runtime)
         {
             if (string.IsNullOrEmpty(runtime)) return 0;
+            
+            // Runtime comes as "116 min" from OMDb
             var match = System.Text.RegularExpressions.Regex.Match(runtime, @"\d+");
             return match.Success ? int.Parse(match.Value) : 0;
         }

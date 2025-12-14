@@ -19,12 +19,6 @@ namespace Cintags.API.Repositories.Implementations
             return await _context.Reviews.FindAsync(reviewId);
         }
 
-        public async Task<Review?> GetByUserAndFilmAsync(Guid userId, Guid filmId)
-        {
-            return await _context.Reviews
-                .FirstOrDefaultAsync(r => r.UserId == userId && r.FilmId == filmId);
-        }
-
         public async Task<List<Review>> GetByFilmIdAsync(Guid filmId)
         {
             return await _context.Reviews
@@ -52,8 +46,6 @@ namespace Cintags.API.Repositories.Implementations
 
         public async Task<Review> CreateAsync(Review review)
         {
-            review.CreatedAt = DateTime.UtcNow;
-            review.UpdatedAt = DateTime.UtcNow;
             _context.Reviews.Add(review);
             await _context.SaveChangesAsync();
             return review;
@@ -61,7 +53,6 @@ namespace Cintags.API.Repositories.Implementations
 
         public async Task<Review> UpdateAsync(Review review)
         {
-            review.UpdatedAt = DateTime.UtcNow;
             _context.Reviews.Update(review);
             await _context.SaveChangesAsync();
             return review;
@@ -77,6 +68,12 @@ namespace Cintags.API.Repositories.Implementations
             return true;
         }
 
+        public async Task<Review?> GetByUserAndFilmAsync(Guid userId, Guid filmId)
+        {
+            return await _context.Reviews
+                .FirstOrDefaultAsync(r => r.UserId == userId && r.FilmId == filmId);
+        }
+
         public async Task<int> GetLikeCountAsync(Guid reviewId)
         {
             return await _context.ReviewLikes
@@ -87,6 +84,78 @@ namespace Cintags.API.Repositories.Implementations
         {
             return await _context.ReviewLikes
                 .AnyAsync(rl => rl.ReviewId == reviewId && rl.UserId == userId);
+        }
+
+        // NEW: Get review tags
+        public async Task<List<string>> GetReviewTagsAsync(Guid reviewId)
+        {
+            return await _context.ReviewTags
+                .Where(rt => rt.ReviewId == reviewId)
+                .Join(_context.Tags,
+                    rt => rt.TagId,
+                    t => t.TagId,
+                    (rt, t) => t.TagName)
+                .ToListAsync();
+        }
+
+        // NEW: Add tag to review
+        public async Task AddTagToReviewAsync(Guid reviewId, Guid tagId)
+        {
+            var exists = await _context.ReviewTags
+                .AnyAsync(rt => rt.ReviewId == reviewId && rt.TagId == tagId);
+            
+            if (!exists)
+            {
+                _context.ReviewTags.Add(new ReviewTag
+                {
+                    ReviewTagId = Guid.NewGuid(),
+                    ReviewId = reviewId,
+                    TagId = tagId
+                });
+                await _context.SaveChangesAsync();
+            }
+        }
+
+        // NEW: Remove tag from review
+        public async Task RemoveTagFromReviewAsync(Guid reviewId, Guid tagId)
+        {
+            var reviewTag = await _context.ReviewTags
+                .FirstOrDefaultAsync(rt => rt.ReviewId == reviewId && rt.TagId == tagId);
+            
+            if (reviewTag != null)
+            {
+                _context.ReviewTags.Remove(reviewTag);
+                await _context.SaveChangesAsync();
+            }
+        }
+
+        // NEW: Get top reviews by likes
+        public async Task<List<Review>> GetTopReviewsByLikesAsync(int count = 4)
+        {
+            return await _context.Reviews
+                .Select(r => new
+                {
+                    Review = r,
+                    LikeCount = _context.ReviewLikes.Count(rl => rl.ReviewId == r.ReviewId)
+                })
+                .OrderByDescending(x => x.LikeCount)
+                .ThenByDescending(x => x.Review.CreatedAt)
+                .Take(count)
+                .Select(x => x.Review)
+                .ToListAsync();
+        }
+
+        // NEW: Get liked reviews by user
+        public async Task<List<Review>> GetLikedReviewsByUserAsync(Guid userId)
+        {
+            return await _context.ReviewLikes
+                .Where(rl => rl.UserId == userId)
+                .Join(_context.Reviews,
+                    rl => rl.ReviewId,
+                    r => r.ReviewId,
+                    (rl, r) => r)
+                .OrderByDescending(r => r.CreatedAt)
+                .ToListAsync();
         }
     }
 }
