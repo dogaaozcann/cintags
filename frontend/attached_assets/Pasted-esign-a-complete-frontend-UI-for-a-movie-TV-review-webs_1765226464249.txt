@@ -1,0 +1,195 @@
+esign a complete frontend UI for a movie & TV review website called CinTags.
+The visual theme should use pastel colors, mainly light pink, light orange, and their soft gradients. White is allowed. The overall style should be clean, soft, rounded, modern, and calm.
+
+The project includes:
+
+Homepage
+
+Register / Login / Logout
+
+Profile Page
+
+Movie/Series Detail Page
+
+Review Creation Page
+
+Advanced Search Page
+
+Design all screens with a consistent navigation layout and consistent pastel color palette (pink–orange).
+
+🎨 Color Palette
+
+Use a pastel theme:
+
+Light pink (#ffd5e5)
+
+Baby pink (#f8c8dc)
+
+Light orange (#ffb085)
+
+Peach (#ffcf9f)
+
+White
+Buttons may use pink–orange gradients.
+
+Everything should feel warm, bright, friendly, rounded, and modern.
+
+🏠 1. Homepage UI
+Top Bar:
+
+Search bar (large, centered-left)
+
+“Advanced Search” button next to the search bar
+
+Profile button on the far right
+
+If user is logged in → clicking shows a dropdown: “My Profile”, “Logout”
+
+If not logged in → dropdown shows: “Login”, “Register”
+
+If user is not logged in → they cannot leave reviews (show a tooltip/message)
+
+Sections:
+
+Popular Movies/Shows
+
+Horizontal scrollable carousel (side-scrolling with arrow buttons)
+
+Clicking a movie takes the user to its movie detail page
+
+Popular Tags
+
+Grid of colorful tag pills
+
+Clicking a tag opens a page listing all movies with that tag
+
+Popular Reviews
+
+List of highlighted user reviews
+
+Clicking a review opens the movie’s detail page where the review belongs
+
+🔐 2. Auth Screens (Register / Login / Logout)
+Register Page
+
+Title: “Welcome to CinTags!”
+
+Fields: Full Name, Username, Email, Password, Confirm Password
+
+Pink–orange register button
+
+Subtext: “Already have an account? Login”
+
+Login Page
+
+Title: “Login to CinTags”
+
+Fields: Username, Password
+
+Pink login button
+
+Subtext: “Don’t have an account? Register”
+
+Logout Confirmation
+
+Title: “Do you want to logout?”
+
+Buttons: “Yes” (pink), “No” (orange)
+
+👤 3. User Profile Page
+Header:
+
+Large username displayed on top
+
+Stats Section:
+
+Number of reviews written
+
+Number of movies watched
+
+Member since (date)
+
+Content Tabs:
+
+“Watched Movies” tab → grid or list
+
+“My Reviews” tab → list of reviews written by the user
+
+🎬 4. Movie/Series Detail Page
+Header Layout:
+
+Movie Title
+
+User Rating (average score /100)
+
+Left side: Poster image
+
+Right side: Description, release year, duration
+
+Most-used tags displayed as colorful tag pills
+
+Middle Section:
+
+Add Review Button (if logged in)
+
+If user is logged out → show message “Login to add a review”
+
+Bottom Section:
+
+User-Added Tags (list of all tags users added)
+
+User Reviews (all reviews for this movie)
+
+📝 5. Review Creation Page
+
+When a user clicks “Add Review”, they are taken to this screen.
+
+Layout:
+
+Left side:
+
+Small movie info card (poster + title)
+
+Input: Rating (0–100)
+
+Input: Tags (user can add any number of tags)
+
+Input: Review text
+
+Right side:
+
+Live Preview of the review as the user types
+
+Pink/orange “Submit Review” button at the bottom.
+
+🔎 6. Advanced Search Page
+
+Users can fill any fields they want and leave the rest empty.
+
+Fields:
+
+Title
+
+Tags (user can add multiple tags; the search must return movies containing all selected tags)
+
+Genre dropdown
+
+Search Button:
+
+Large pastel button
+
+Results display below as cards or a list
+
+🌈 General Design Guidelines
+
+Rounded corners everywhere
+
+Soft shadows
+
+Pastel gradients between pink → orange
+
+Clean sans-serif font
+
+UI spacing, padding, and alignment should be professional and consistent
+
+Buttons must feel warm and inviting
